@@ -139,8 +139,6 @@ header {
 .btn-new:hover { border-color: var(--accent); color: var(--accent); }
 .btn-pdf { background: linear-gradient(135deg, var(--accent), #0088bb); color: #000; }
 .btn-pdf:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,212,255,0.3); }
-.btn-excel { background: linear-gradient(135deg, var(--green), #00a854); color: #000; }
-.btn-excel:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,230,118,0.3); }
 
 nav.tabs {
   display: flex; gap: 2px; padding: 0 28px;
@@ -250,17 +248,10 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   main { padding: 14px; }
   .gauge-section, .charts-grid { grid-template-columns: 1fr; }
 }
-@media print {
-  #uploadScreen { display: none !important; }
-  header .header-right, nav.tabs, .table-filters, .pagination { display: none !important; }
-  body, .metric-card, .chart-card, .gauge-card, .donut-card, .table-card { background: white !important; color: black !important; border-color: #ccc !important; }
-  .metric-value { color: #000 !important; }
-}
 </style>
 </head>
 <body>
 
-<!-- ══════════════ UPLOAD SCREEN ══════════════ -->
 <div id="uploadScreen">
   <div class="upload-logo">
     <div class="upload-logo-icon">🛡</div>
@@ -295,13 +286,11 @@ tr:hover td { background: rgba(255,255,255,0.02); }
       <li>Columna 3: Instalación / Cuenta</li>
       <li>Columna 4: Empleado / Guardia</li>
       <li>Columna 5: Resultado (ej: "3 of 7")</li>
-      <li>Columna 6: Hora de inicio</li>
       <li>Columna 10: Motivo de tour incompleto</li>
     </ul>
   </div>
 </div>
 
-<!-- ══════════════ DASHBOARD ══════════════ -->
 <div id="dashScreen">
   <header>
     <div class="logo">
@@ -314,8 +303,7 @@ tr:hover td { background: rgba(255,255,255,0.02); }
     <div class="header-right">
       <div class="file-info" id="fileInfoBadge">—</div>
       <button class="btn btn-new" onclick="resetToUpload()">📂 Nuevo archivo</button>
-      <button class="btn btn-pdf" onclick="window.print()">⬇ PDF</button>
-      <button class="btn btn-excel" onclick="exportCSV()">⬇ Excel</button>
+      <button class="btn btn-pdf" onclick="exportCSV()">⬇ Generar Informe Ejecutivo</button>
     </div>
   </header>
 
@@ -327,7 +315,6 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   </nav>
 
   <main>
-    <!-- OVERVIEW -->
     <div id="tab-overview" class="tab-panel active">
       <div class="metrics-grid">
         <div class="metric-card mc-blue"><div class="metric-label">Total Rondas</div><div class="metric-value cv-blue" id="m-total">—</div><div class="metric-sub">registros del período</div></div>
@@ -363,7 +350,6 @@ tr:hover td { background: rgba(255,255,255,0.02); }
       </div>
     </div>
 
-    <!-- INSTALACIONES -->
     <div id="tab-instalaciones" class="tab-panel">
       <div class="table-card">
         <div class="table-header">
@@ -392,7 +378,6 @@ tr:hover td { background: rgba(255,255,255,0.02); }
       </div>
     </div>
 
-    <!-- GUARDIAS -->
     <div id="tab-guardias" class="tab-panel">
       <div class="table-card">
         <div class="table-header">
@@ -421,7 +406,6 @@ tr:hover td { background: rgba(255,255,255,0.02); }
       </div>
     </div>
 
-    <!-- INCOMPLETAS -->
     <div id="tab-incompletas" class="tab-panel">
       <div class="table-card">
         <div class="table-header">
@@ -507,7 +491,6 @@ function processFile(file) {
       const data = new Uint8Array(e.target.result);
       const wb = XLSX.read(data, { type: 'array', cellDates: true });
 
-      // Try to find the right sheet (first sheet or one with 'ronda' in header)
       let sheet = null;
       let sheetName = wb.SheetNames[0];
       for (const name of wb.SheetNames) {
@@ -515,7 +498,6 @@ function processFile(file) {
         const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' });
         if (rows.length > 1) {
           const header = (rows[0] || []).map(c => String(c).toLowerCase());
-          // Look for columns matching our expected structure
           if (header.some(h => h.includes('ronda') || h.includes('resultado') || h.includes('cuenta'))) {
             sheet = ws; sheetName = name; break;
           }
@@ -526,7 +508,6 @@ function processFile(file) {
       const rows = XLSX.utils.sheet_to_json(sheet, { header:1, defval:'' });
       if (rows.length < 2) { showError('El archivo no tiene datos suficientes.'); return; }
 
-      // Detect header row — find row where col contains "resultado" or "rondas"
       let headerRow = 0;
       for (let i = 0; i < Math.min(5, rows.length); i++) {
         const r = rows[i].map(c => String(c).toLowerCase());
@@ -535,19 +516,17 @@ function processFile(file) {
         }
       }
 
-      // Map columns by header name
       const headers = rows[headerRow].map(c => String(c).toLowerCase().trim());
       const colIdx = {
         ronda:      findCol(headers, ['rondas','ronda','tour']),
         uid:        findCol(headers, ['uid','account id']),
-        instalacion:findCol(headers, ['cuenta','cuenta','site','instalacion']),
+        instalacion:findCol(headers, ['cuenta','site','instalacion']),
         guardia:    findCol(headers, ['empleado','guardia','employee','guard']),
         resultado:  findCol(headers, ['resultado','result']),
         hora_inicio:findCol(headers, ['hora de inicio','hora inicio','start','inicio']),
         motivo:     findCol(headers, ['motivo','reason','justificaci'])
       };
 
-      // Fallback to positional if headers not found
       if (colIdx.ronda      === -1) colIdx.ronda      = 0;
       if (colIdx.instalacion === -1) colIdx.instalacion = 2;
       if (colIdx.guardia    === -1) colIdx.guardia    = 3;
@@ -555,7 +534,6 @@ function processFile(file) {
       if (colIdx.hora_inicio === -1) colIdx.hora_inicio = 5;
       if (colIdx.motivo     === -1) colIdx.motivo     = 9;
 
-      // Parse records
       const records = [];
       for (let i = headerRow + 1; i < rows.length; i++) {
         const row = rows[i];
@@ -599,17 +577,14 @@ function processFile(file) {
         });
       }
 
-      if (records.length === 0) { showError('No se encontraron registros válidos. Verifica que el archivo tenga la estructura correcta.'); return; }
+      if (records.length === 0) { showError('No se encontraron registros válidos.'); return; }
 
-      // Filter out virtual for stats
       const real = records.filter(r => r.estado !== 'virtual');
 
-      // Compute totals
       const totalPts   = real.reduce((s,r) => s + r.total, 0);
       const realizPts  = real.reduce((s,r) => s + r.realizado, 0);
       const pctGeneral = totalPts > 0 ? Math.round(realizPts / totalPts * 1000) / 10 : 0;
 
-      // Group by instalacion
       const byInst = {};
       real.forEach(r => {
         if (!byInst[r.instalacion]) byInst[r.instalacion] = { instalacion: r.instalacion, total_rondas:0, rondas_completas:0, puntos_realizados:0, puntos_totales:0 };
@@ -623,7 +598,6 @@ function processFile(file) {
         ...g, pct: g.puntos_totales > 0 ? Math.round(g.puntos_realizados / g.puntos_totales * 1000) / 10 : 0
       })).sort((a,b) => a.pct - b.pct);
 
-      // Group by guardia
       const byGuard = {};
       real.forEach(r => {
         if (!byGuard[r.guardia]) byGuard[r.guardia] = { guardia:r.guardia, instalacion:r.instalacion, total_rondas:0, puntos_realizados:0, puntos_totales:0 };
@@ -636,7 +610,6 @@ function processFile(file) {
         ...g, pct: g.puntos_totales > 0 ? Math.round(g.puntos_realizados / g.puntos_totales * 1000) / 10 : 0
       })).sort((a,b) => a.pct - b.pct);
 
-      // Incomplete
       const incompletas = real.filter(r => r.estado !== 'completo').sort((a,b) => a.pct_cumplimiento - b.pct_cumplimiento);
 
       DATA = {
@@ -653,6 +626,7 @@ function processFile(file) {
         por_instalacion: porInstalacion,
         por_guardia:     porGuardia,
         rondas_incompletas: incompletas,
+        rawDataReal:     real
       };
 
       loadingBox.style.display = 'none';
@@ -675,7 +649,6 @@ function findCol(headers, candidates) {
 }
 
 function parseResultado(str) {
-  // Accepts: "3 of 7", "3 Of 7", "3/7", "3 de 7"
   str = str.trim().toLowerCase();
   let m = str.match(/^(\d+)\s+(?:of|de|\/)\s*(\d+)$/);
   if (m) return [parseInt(m[1]), parseInt(m[2])];
@@ -692,13 +665,11 @@ function launchDashboard(fname) {
   document.getElementById('dashScreen').style.display  = 'block';
   document.getElementById('fileInfoBadge').textContent  = fname;
 
-  // Reset tab to overview
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-overview').classList.add('active');
   document.querySelectorAll('.tab')[0].classList.add('active');
 
-  // Reset sort state
   ST.inst.page  = 1; ST.guard.page = 1; ST.inc.page = 1;
 
   renderOverview();
@@ -927,6 +898,7 @@ function renderGuardTable() {
     <td style="font-family:var(--mono)">${x.puntos_realizados}</td>
     <td style="font-family:var(--mono)">${x.puntos_totales}</td>
     <td>${progressCell(x.pct)}</td>
+    <td>statusBadge(x.pct)</td>
     <td>${statusBadge(x.pct)}</td>
   </tr>`).join('');
   renderPag('guard',total,pages,s.page,'guardPagInfo','guardPagBtns','renderGuardTable');
@@ -968,21 +940,279 @@ function renderIncTable() {
 }
 
 // ══════════════════════════════════════════════════
-//  EXPORT CSV
+//  EXPORT COMPREHENSIVE PRINTABLE HTML REPORT
 // ══════════════════════════════════════════════════
 function exportCSV() {
   if (!DATA) return;
-  const rows = [['Ronda','Instalación','Guardia','Resultado','Pts. Realizados','Pts. Totales','Cumplimiento %','Estado','Hora Inicio','Justificación']];
-  DATA.rondas_incompletas.forEach(d => {
-    rows.push([d.ronda, d.instalacion, d.guardia, d.resultado, d.realizado, d.total,
-               d.pct_cumplimiento.toFixed(1), d.estado, d.hora_inicio, d.motivo]);
-  });
-  const bom = '\uFEFF';
-  const csv = bom + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8;'}));
-  a.download = 'rondas_incompletas_' + new Date().toISOString().slice(0,10) + '.csv';
-  a.click();
+
+  const r = DATA.resumen;
+  const fechaReporte = new Date().toLocaleString('es-CL');
+
+  // Construcción de filas de tabla de instalaciones
+  const instTableRows = DATA.por_instalacion.map(x => `
+    <tr>
+      <td><strong>${x.instalacion}</strong></td>
+      <td style="text-align:center;">${x.total_rondas}</td>
+      <td style="text-align:center;">${x.rondas_completas}</td>
+      <td style="text-align:center;">${x.puntos_realizados} / ${x.puntos_totales}</td>
+      <td style="text-align:right; font-weight:bold; color:${pctColor(x.pct)}">${x.pct.toFixed(1)}%</td>
+    </tr>
+  `).join('');
+
+  // Construcción de filas de tabla de guardias
+  const guardTableRows = DATA.por_guardia.map(x => `
+    <tr>
+      <td><strong>${x.guardia}</strong></td>
+      <td style="color:#666; font-size:11px;">${x.instalacion}</td>
+      <td style="text-align:center;">${x.total_rondas}</td>
+      <td style="text-align:center;">${x.puntos_realizados} / ${x.puntos_totales}</td>
+      <td style="text-align:right; font-weight:bold; color:${pctColor(x.pct)}">${x.pct.toFixed(1)}%</td>
+    </tr>
+  `).join('');
+
+  // Construcción de filas de todas las anomalías / desvíos o estados
+  const alertTableRows = DATA.rawDataReal.map(x => `
+    <tr>
+      <td style="font-size:11px; white-space:nowrap;">${x.hora_inicio}</td>
+      <td><strong>${x.instalacion}</strong></td>
+      <td>${x.guardia}</td>
+      <td style="font-size:11px; color:#555;">${x.ronda}</td>
+      <td style="text-align:center; font-weight:bold;">${x.resultado}</td>
+      <td style="text-align:center;"><span style="padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; 
+        ${x.estado==='completo' ? 'background:#e8fced; color:#00a854;' : x.estado==='parcial' ? 'background:#fffde6; color:#b78103;' : 'background:#fdeded; color:#e53935;'}">
+        ${x.estado==='completo' ? 'Completo' : x.estado==='parcial' ? 'Parcial' : 'No Realizado'}
+      </span></td>
+      <td style="font-size:11px; color:#666; font-style:italic;">${x.motivo || 'Sin observaciones'}</td>
+    </tr>
+  `).join('');
+
+  // Abrir ventana limpia con el layout del informe ejecutivo corporativo
+  const reportWindow = window.open('', '_blank');
+  reportWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Informe Operacional de Rondas — ${DATA.fileName}</title>
+      <style>
+        @page { size: letter; margin: 15mm 15mm 15mm 15mm; }
+        body { font-family: 'Arial', sans-serif; color: #111; background: #fff; line-height: 1.4; padding: 0; margin: 0; font-size: 12px; }
+        
+        /* Contenedor principal con control total de desbordamientos laterales */
+        .report-container { width: 100%; max-width: 100%; box-sizing: border-box; padding: 0; margin: 0; overflow: hidden; }
+        
+        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 25px; border-bottom: 2px solid #004d66; }
+        .header-title { font-size: 20px; font-weight: bold; color: #004d66; text-transform: uppercase; }
+        .header-meta { text-align: right; font-size: 11px; color: #555; }
+        
+        .section-title { font-size: 14px; font-weight: bold; color: #004d66; background: #f2f7f9; padding: 6px 10px; border-left: 4px solid #004d66; margin: 20px 0 10px 0; text-transform: uppercase; page-break-after: avoid; }
+        
+        /* Bloques KPI */
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+        .kpi-card { border: 1px solid #dcdcdc; border-radius: 6px; padding: 12px; text-align: center; background: #fafafa; }
+        .kpi-value { font-size: 24px; font-weight: bold; margin-top: 4px; color: #111; }
+        .kpi-label { font-size: 10px; color: #555; text-transform: uppercase; font-weight: bold; }
+        
+        /* Estructura limpia y justificada de tablas sin salirse de los bordes */
+        table.data-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; box-sizing: border-box; }
+        table.data-table th { background: #004d66; color: #fff; padding: 8px 10px; font-size: 11px; text-transform: uppercase; font-weight: bold; text-align: left; }
+        table.data-table td { padding: 7px 10px; border-bottom: 1px solid #e0e0e0; word-wrap: break-word; overflow: hidden; text-overflow: ellipsis; }
+        table.data-table tr:nth-child(even) td { background: #fcfcfc; }
+        
+        .page-break { page-break-before: always; }
+        
+        /* Configuración de distribución de gráficos */
+        .charts-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: #fafafa; border: 1px solid #dcdcdc; border-radius: 6px; padding: 15px; box-sizing: border-box; }
+        .chart-box { width: 45%; text-align: center; }
+        .chart-container-print { width: 150px; height: 150px; margin: 0 auto; position: relative; }
+        .legend-box { width: 50%; font-size: 11px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 6px; }
+        .legend-color { width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; flex-shrink: 0; }
+        
+        @media print {
+          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .no-print { display: none !important; }
+          .section-title { background: #f2f7f9 !important; border-left: 4px solid #004d66 !important; }
+        }
+      </style>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>
+    </head>
+    <body>
+      <div class="report-container">
+        
+        <table class="header-table">
+          <tr>
+            <td class="header-title">Informe Ejecutivo de Control de Rondas</td>
+            <td class="header-meta">
+              <strong>Archivo Base:</strong> ${DATA.fileName}<br>
+              <strong>Generación:</strong> ${fechaReporte}<br>
+              <strong>Estado de Auditoría:</strong> Emitido Localmente
+            </td>
+          </tr>
+        </table>
+        
+        <div class="section-title">1. Resumen Ejecutivo de Cumplimiento General</div>
+        
+        <div class="kpi-grid">
+          <div class="kpi-card" style="border-top: 3px solid #00d4ff;">
+            <div class="kpi-label">Rondas Controladas</div>
+            <div class="kpi-value">${r.total_rondas}</div>
+          </div>
+          <div class="kpi-card" style="border-top: 3px solid #00e676;">
+            <div class="kpi-label">Puntos Logrados</div>
+            <div class="kpi-value" style="color:#00a854;">${r.pct_cumplimiento_general.toFixed(1)}%</div>
+          </div>
+          <div class="kpi-card" style="border-top: 3px solid #ffd740;">
+            <div class="kpi-label">Instalaciones</div>
+            <div class="kpi-value">${r.total_instalaciones}</div>
+          </div>
+          <div class="kpi-card" style="border-top: 3px solid #a78bfa;">
+            <div class="kpi-label">Guardias Activos</div>
+            <div class="kpi-value">${r.total_guardias}</div>
+          </div>
+        </div>
+
+        <div class="charts-flex">
+          <div class="chart-box">
+            <div class="chart-container-print">
+              <canvas id="printDonutChart"></canvas>
+            </div>
+          </div>
+          <div class="legend-box">
+            <h4 style="margin-bottom:10px; color:#004d66;">Distribución Porcentual Operativa</h4>
+            <div class="legend-item">
+              <div class="legend-color" style="background:#00e676;"></div>
+              <div><strong>Completas:</strong> ${r.rondas_completas} recorridos (${(r.rondas_completas/r.total_rondas*100).toFixed(1)}%)</div>
+            </div>
+            <div class="legend-item" style="margin: 8px 0;">
+              <div class="legend-color" style="background:#ffd740;"></div>
+              <div><strong>Parciales:</strong> ${r.rondas_parciales} recorridos (${(r.rondas_parciales/r.total_rondas*100).toFixed(1)}%)</div>
+            </div>
+            <div class="legend-item">
+              <div class="legend-color" style="background:#ff5252;"></div>
+              <div><strong>No Realizadas:</strong> ${r.rondas_no_realizadas} recorridos (${(r.rondas_no_realizadas/r.total_rondas*100).toFixed(1)}%)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">2. Desempeño y Cobertura por Instalación</div>
+        <table class="data-table">
+          colgroup>
+            <col style="width: 40%;">
+            <col style="width: 15%; text-align: center;">
+            <col style="width: 15%; text-align: center;">
+            <col style="width: 15%; text-align: center;">
+            <col style="width: 15%; text-align: right;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Instalación / Sitio</th>
+              <th style="text-align:center;">Rondas Totales</th>
+              <th style="text-align:center;">Rondas Compl.</th>
+              <th style="text-align:center;">Puntos Cumplidos</th>
+              <th style="text-align:right;">% Cobertura</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${instTableRows}
+          </tbody>
+        </table>
+
+        <div class="page-break"></div>
+
+        <div class="section-title">3. Registro de Cumplimiento por Guardia / Operador</div>
+        <table class="data-table">
+          <colgroup>
+            <col style="width: 30%;">
+            <col style="width: 30%;">
+            <col style="width: 13%; text-align: center;">
+            <col style="width: 15%; text-align: center;">
+            <col style="width: 12%; text-align: right;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Nombre del Guardia</th>
+              <th>Última Instalación</th>
+              <th style="text-align:center;">Rondas</th>
+              <th style="text-align:center;">Muestra Puntos</th>
+              <th style="text-align:right;">% Rend.</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${guardTableRows}
+          </tbody>
+        </table>
+
+        <div class="page-break"></div>
+
+        <div class="section-title">4. Desglose Operacional y Justificación de Desvíos</div>
+        <table class="data-table" style="font-size:11px;">
+          <colgroup>
+            <col style="width: 13%;">
+            <col style="width: 17%;">
+            <col style="width: 15%;">
+            <col style="width: 20%;">
+            <col style="width: 10%; text-align: center;">
+            <col style="width: 11%; text-align: center;">
+            <col style="width: 14%;">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Fecha/Hora</th>
+              <th>Instalación</th>
+              <th>Guardia</th>
+              <th>Nombre Ronda</th>
+              <th style="text-align:center;">Resultado</th>
+              <th style="text-align:center;">Estado</th>
+              <th>Observación / Justificación</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${alertTableRows}
+          </tbody>
+        </table>
+
+      </div>
+
+      <script>
+        const pCtx = document.getElementById('printDonutChart').getContext('2d');
+        new Chart(pCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Completas', 'Parciales', 'No Realizadas'],
+            datasets: [{
+              data: [${r.rondas_completas}, ${r.rondas_parciales}, ${r.rondas_no_realizadas}],
+              backgroundColor: ['#00e676', '#ffd740', '#ff5252'],
+              borderColor: '#ffffff',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            cutout: '70%',
+            animation: false,
+            plugins: { legend: { display: false } }
+          }
+        });
+        
+        // Auto-invocar impresión con diseño adaptado una vez cargado el gráfico
+        window.onload = function() {
+          setTimeout(function() { window.print(); }, 500);
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+  reportWindow.document.close();
+}
+
+// Función auxiliar para aplicar formato de porcentaje nativo en Excel a una columna específica
+function formatPercentColumn(ws, colIndex, rowCount) {
+  for (let i = 1; i <= rowCount; i++) {
+    const cellRef = XLSX.utils.encode_cell({ r: i, c: colIndex });
+    if (ws[cellRef]) {
+      ws[cellRef].z = '0.0%';
+    }
+  }
 }
 </script>
 </body>
